@@ -22,6 +22,20 @@ async function authorizeAdmin() {
   return user;
 }
 
+function escapeHtml(value: string) {
+  return value.replace(/[&<>"']/g, (character) => {
+    const entities: Record<string, string> = {
+      "&": "&amp;",
+      "<": "&lt;",
+      ">": "&gt;",
+      '"': "&quot;",
+      "'": "&#39;",
+    };
+
+    return entities[character];
+  });
+}
+
 export async function GET(request: Request) {
   try {
     const user = await authorizeAdmin();
@@ -45,7 +59,6 @@ export async function GET(request: Request) {
 
     const supabase = createAdminClient();
 
-    // Messages reaching the admin inbox are marked delivered.
     const { error: deliveryError } = await supabase
       .from("messages")
       .update({
@@ -146,6 +159,10 @@ export async function POST(request: Request) {
 
     if (resendKey) {
       try {
+        const visitorName = String(conversation.visitor_name || "there");
+        const safeName = escapeHtml(visitorName);
+        const safeMessage = escapeHtml(text).replace(/\n/g, "<br>");
+
         const emailResponse = await fetch(
           "https://api.resend.com/emails",
           {
@@ -155,10 +172,12 @@ export async function POST(request: Request) {
               "Content-Type": "application/json",
             },
             body: JSON.stringify({
-              from: "Trump47 Support <no-reply@mail.officialtrump47.com>",
+              from: "Trump47 Support <support@mail.officialtrump47.com>",
+              reply_to: "support@officialtrump47.com",
               to: [conversation.visitor_email],
-              subject: "Alex has replied to your Trump47 support conversation",
-              text: `Hello ${conversation.visitor_name},
+              subject:
+                "Alex has replied to your Trump47 support conversation",
+              text: `Hello ${visitorName},
 
 Alex from Trump47 Support has replied to your conversation.
 
@@ -173,6 +192,101 @@ Please use the same browser and device you used to start the conversation.
 Regards,
 Alex
 Trump47 Support`,
+              html: `
+                <!DOCTYPE html>
+                <html lang="en">
+                  <head>
+                    <meta charset="UTF-8" />
+                    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                    <title>Trump47 Support Reply</title>
+                  </head>
+                  <body style="margin:0;padding:0;background-color:#f5f5f3;font-family:Arial,Helvetica,sans-serif;color:#171717;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#f5f5f3;padding:36px 16px;">
+                      <tr>
+                        <td align="center">
+                          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:580px;background-color:#ffffff;border-radius:10px;overflow:hidden;">
+                            
+                            <tr>
+                              <td style="background-color:#070735;padding:30px 36px;border-bottom:4px solid #c41220;">
+                                <p style="margin:0;color:#ffffff;font-size:22px;font-weight:700;letter-spacing:1px;">
+                                  TRUMP47
+                                </p>
+                                <p style="margin:7px 0 0;color:#d7d7e5;font-size:11px;letter-spacing:2px;text-transform:uppercase;">
+                                  Customer Support
+                                </p>
+                              </td>
+                            </tr>
+
+                            <tr>
+                              <td style="padding:36px;">
+                                <p style="margin:0 0 18px;font-size:15px;line-height:1.6;">
+                                  Hello ${safeName},
+                                </p>
+
+                                <h1 style="margin:0 0 14px;color:#070735;font-size:23px;line-height:1.3;">
+                                  We've replied to your conversation.
+                                </h1>
+
+                                <p style="margin:0 0 24px;color:#555555;font-size:14px;line-height:1.7;">
+                                  Alex from Trump47 Support has sent you a response.
+                                </p>
+
+                                <div style="background-color:#f5f5f3;border-left:4px solid #c41220;padding:20px 22px;border-radius:4px;margin-bottom:28px;">
+                                  <p style="margin:0 0 10px;color:#777777;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;">
+                                    Support reply
+                                  </p>
+                                  <p style="margin:0;color:#222222;font-size:14px;line-height:1.7;overflow-wrap:anywhere;">
+                                    ${safeMessage}
+                                  </p>
+                                </div>
+
+                                <p style="margin:0 0 24px;color:#555555;font-size:14px;line-height:1.7;">
+                                  Continue your conversation with our support team using the button below.
+                                </p>
+
+                                <table role="presentation" cellspacing="0" cellpadding="0" border="0">
+                                  <tr>
+                                    <td align="center" bgcolor="#c41220" style="border-radius:5px;">
+                                      <a href="https://officialtrump47.com/support" target="_blank" style="display:inline-block;padding:14px 25px;color:#ffffff;text-decoration:none;font-size:13px;font-weight:700;letter-spacing:0.5px;">
+                                        RETURN TO SUPPORT
+                                      </a>
+                                    </td>
+                                  </tr>
+                                </table>
+
+                                <p style="margin:26px 0 0;color:#777777;font-size:12px;line-height:1.7;">
+                                  Please use the same browser and device you used to start your support conversation.
+                                </p>
+
+                                <p style="margin:26px 0 0;color:#333333;font-size:14px;line-height:1.7;">
+                                  Regards,<br />
+                                  <strong>Alex</strong><br />
+                                  Trump47 Support
+                                </p>
+                              </td>
+                            </tr>
+
+                            <tr>
+                              <td style="background-color:#070735;padding:22px 36px;">
+                                <p style="margin:0;color:#ffffff;font-size:12px;font-weight:700;letter-spacing:1px;">
+                                  TRUMP47 SUPPORT
+                                </p>
+                                <p style="margin:8px 0 0;color:#b9b9ce;font-size:11px;line-height:1.6;">
+                                  This is an automated notification about your existing support conversation.
+                                </p>
+                                <p style="margin:8px 0 0;color:#b9b9ce;font-size:11px;">
+                                  © ${new Date().getFullYear()} Trump47 LLC
+                                </p>
+                              </td>
+                            </tr>
+
+                          </table>
+                        </td>
+                      </tr>
+                    </table>
+                  </body>
+                </html>
+              `,
             }),
           }
         );
